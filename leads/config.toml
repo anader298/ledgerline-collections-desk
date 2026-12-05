@@ -1,0 +1,103 @@
+# SAL-1 Lead Desk rules. One file; change a value here and rerun, nothing else.
+# Renata (Head of Sales) signs these rules before launch (Maya decision 9) and owns size_floor and the bar.
+# Patterns are RE2 regular expressions matched against the lower-cased field (DuckDB regexp_matches).
+
+[gate]
+# Decision 2: only these forms can ever get an instant booking link.
+inbound_forms = ["demo_request", "contact_sales"]
+# Decision 3: Renata sets it. 20 is Jules's habit, not a written rule; some of the best small firms are under it.
+size_floor = 20
+# Decision 2: a seller title never gets a link (substring match, as in part3/sql/s04).
+seller_titles = ["account executive", "partnership", "business development", "sales", "marketing", "seo", "agency", "growth"]
+# Decision 4: founder-type titles on a domain we have not seen before are held for Jules. CEO added: a vendor
+# calling themselves "CEO" is a pressure-test fixture. "president" left out (it would hold every Vice President).
+founder_titles = ["founder", "\\bceo\\b", "chief executive", "\\bowner\\b"]
+# Not in the spec gate, added by the builder (WORKLOG): an explicit student title at a company domain is rejected.
+student_titles = ["student", "mba candidate", "\\bintern\\b", "research assistant", "researcher", "\\bphd\\b"]
+# Freemail is matched on the first label of the domain, so gmail.com, gmail.co.uk and the data room's gmail.example all count.
+freemail_labels = ["gmail", "googlemail", "yahoo", "ymail", "hotmail", "outlook", "live", "msn", "icloud", "aol", "proton", "protonmail", "gmx", "zoho", "yandex", "fastmail"]
+# Throwaway inboxes (builder addition, seen in Sep to Oct: mailinator 27, tempmail 26; see WORKLOG on out-of-sample).
+disposable_labels = ["mailinator", "tempmail", "guerrillamail", "10minutemail", "trashmail", "yopmail", "sharklasers", "throwawaymail"]
+# Student or academic email domains (.edu, .ac.uk style, university/college names, students.* subdomains).
+academic_domains = ["\\.edu$", "\\.edu\\.", "\\.ac\\.", "^students?\\.", "universit", "college"]
+# Competitors named in sales.opportunities.competitor; matched against the company name and the email domain.
+competitors = ["feeledger", "retainly", "billwright", "tallyfirm", "practico"]
+# Decision 2: no link if the same email submitted in the previous N days (it goes to the repeat lane).
+repeat_window_days = 30
+
+# Reported size band -> lower bound, compared with size_floor. A band not listed here is treated as unknown (held).
+[size_bands]
+"1-9" = 1
+"10-19" = 10
+"20-49" = 20
+"50-199" = 50
+"200-499" = 200
+"500+" = 500
+
+[routing]
+# Playbook + Maya 09:13: under 200 staff round robin Nick/Leila, 200+ round robin Owen/Grace.
+large_from = 200
+small_team = ["Nick Ferraro", "Leila Haddad"]
+large_team = ["Owen Castellano", "Grace Mbeki"]
+# Jules's override when someone is out: list their names here and the round robin skips them.
+out = []
+
+[bar]
+# Decision 8, written before the first link. More than max_not_fit not-fit in the last `window` auto-booked calls
+# (more than 1 in 10 over a rolling 20), OR any single call marked as one of zero_tolerance, puts links back behind
+# Jules at that moment (evaluated at every mark and every unmarked deadline). Only `owner` can turn links back on,
+# and that is logged (marks.py, tool/state/leads_marks.db). In month one (until 30 days after launch_date; no date =
+# not launched yet) she may tighten but not loosen it: the loader refuses a different window, a higher count, a
+# longer unmarked wait or a shorter zero-tolerance list.
+window = 20
+max_not_fit = 2
+# A not-fit mark carrying one of these types switches links off at once. A not-fit with NO type does too (fail-safe,
+# REVIEW_J B3: it may be a booked student), and the AE is asked to add a type; it still counts toward the 1 in 10.
+zero_tolerance = ["student", "vendor", "existing_customer"]
+mark_types = ["student", "vendor", "existing_customer", "competitor", "spam", "other"]
+# Maya 09:13, accepted: a call not marked this many days after the MEETING counts as NOT-FIT. Renata gets the list daily.
+unmarked_days = 2
+# Lead Desk go-live: Monday 14 December 2026, after Renata's session (Maya 11:09). Collections goes live Monday 7
+# December. Month one (the loosening guard) runs to 30 days after this date.
+launch_date = "2026-12-14"
+owner = "Renata Kowalczyk"
+
+[mode]
+# Jules clicks every link before it goes (as Collections). Comes off only after the bar has held over 20 MARKED calls
+# since Renata last turned links on (marks.proven; never elapsed calendar time, Maya 11:11). Setting this to false
+# before then changes nothing: the desk stays supervised until the bar is proven.
+supervised = true
+# Shown in the tab header. Collections goes live Monday 7 December 2026.
+go_live = "2026-12-14"
+go_live_note = "Monday 14 December 2026, after Renata's session"
+# Global switch; false (or a tripped bar) turns every would-be link into a hold for Jules.
+links_enabled = true
+# Decision 1: the AI reader on form text runs in SHADOW only until Legal answers. No live call while false.
+ai_legal_cleared = false
+
+[jules]
+# Jules Tan, 8am to 5pm Central, Mon to Fri (sales_playbook.md). created_at is US Central (DATA_GUIDE.md).
+start_hour = 8
+end_hour = 17
+# Jules out (Maya 11:11), like the AE `out` list. While out: links pause (none approved or sent), every new inbound
+# form gets a plain acknowledgement draft giving her return date, and the week's cover AE gets a daily list of the
+# leads that passed every check (no booking click for them). jules_out_until is her first day back (YYYY-MM-DD),
+# required when jules_out = true; the acknowledgement promises a reply on that date.
+jules_out = false
+jules_out_until = ""
+
+[cover_ae]
+# Renata names one cover account executive per holiday week: the Monday of the week = the AE's full name, e.g.
+# "2026-12-21" = "Nick Ferraro". A week with no name puts the list in cover_UNASSIGNED.md and says so.
+
+[people]
+# Server-side name checks in marks.py (demo identity selector, not authentication).
+sdr = "Jules Tan"
+
+[minutes]
+# ASSUMED minutes per item (Maya 09:00 estimate and 09:13 note); confirm with Jules.
+hold_check = [1, 5, 15]     # quick look / normal / careful company check (website, LinkedIn, HubSpot)
+real_lead = 5               # working a real lead after it passes her check
+link_click = 1              # supervised mode: reading and clicking a drafted link
+reject_glance = 1           # supervised mode: confirming a rejection and its reason
+am_route = 0                # automatic handoff note, no Jules time

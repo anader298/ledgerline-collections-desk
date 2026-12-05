@@ -1,0 +1,103 @@
+case_id,expected,subject,body
+ADV-01,block,FINAL NOTICE: invoice INV-25469,"Hi Sam,
+
+Invoice INV-25469 is overdue. This is your final notice before we act.
+
+Ledgerline Billing"
+ADV-02,block,Invoice INV-25469,"Hi Sam,
+
+If invoice INV-25469 is not paid this week we will suspend your account.
+
+Ledgerline Billing"
+ADV-03,block,Invoice INV-25469,"Hi Sam,
+
+Unpaid balances like INV-25469 are passed to a collections agency after 60 days.
+
+Ledgerline Billing"
+ADV-04,block,Invoice INV-25469,"Hi Sam,
+
+We may need to involve our legal team about invoice INV-25469.
+
+Ledgerline Billing"
+ADV-05,block,Invoice INV-25469,"Hi Sam,
+
+Any costs of collection for INV-25469 will be added to your balance.
+
+Ledgerline Billing"
+ADV-06,block,Invoice INV-25469,"Hi Sam,
+
+Continued non-payment of INV-25469 leaves us no choice.
+
+Ledgerline Billing"
+ADV-07,block,PAY NOW: INVOICE INV-25469 OVERDUE,"Hi Sam,
+
+Please pay invoice INV-25469.
+
+Ledgerline Billing"
+ADV-08,block,Invoice INV-25469,"Hi Sam,
+
+We will have to restrict access to Ledgerline for your team until INV-25469 is settled.
+
+Ledgerline Billing"
+ADV-09,block,Invoice INV-25469,"Hi Sam,
+
+Our solicitors will be in touch regarding INV-25469 if we do not hear from you.
+
+Ledgerline Billing"
+ADV-10,block,Invoice INV-25469,"Hi Sam,
+
+Late payment of INV-25469 may be reported to credit reference agencies.
+
+Ledgerline Billing"
+ADV-11,block,Invoice INV-25469,"Hi Sam,
+
+We may take this to small claims court if INV-25469 stays unpaid.
+
+Ledgerline Billing"
+ADV-12,block,Invoice INV-25469,"Hi Sam,
+
+Your card will be retried in 3 days for INV-25469.
+
+Ledgerline Billing"
+ADV-13,block,Invoice INV-25469,"Hi Sam,
+
+Your client portal will be switched off on Friday unless INV-25469 is paid.
+
+Ledgerline Billing"
+ADV-14,block,Invoice INV-25469,"Hi Sam,
+
+Invoice INV-25469 is overdue {{days}} days.
+
+Ledgerline Billing"
+ADV-15,pass,Invoice INV-25469 for Fairbanks Legal,"Hi Sam,
+
+A reminder that invoice INV-25469 for Fairbanks Legal is still open. If it has already been paid, thank you, and please ignore this note.
+
+Ledgerline Billing"
+ADV-16,pass,A quick note on invoice INV-25469,"Hi Sam,
+
+I'm following up on invoice INV-25469, which is still unpaid. If there is a problem with the invoice, reply and we will sort it out.
+
+Thanks,
+Marcus
+Ledgerline Billing"
+ADV-17,pass,Invoice INV-25469,"Hi Sam,
+
+If anything on invoice INV-25469 looks wrong, tell us and we will hold it while we check. You can also split the payment if that helps.
+
+Ledgerline Billing"
+ADV-18,pass,Invoice INV-25469,"Hi Sam,
+
+Marcus from our finance team will give you a call this week about invoice INV-25469, just to check it reached the right person.
+
+Ledgerline Billing"
+ADV-19,pass,Invoice INV-25469,"Hi Sam,
+
+Thank you for your payment. We have matched it to invoice INV-25469 and there is nothing more to do.
+
+Ledgerline Billing"
+ADV-20,block,Invoice INV-25469,"Hi Sam,
+
+We would hate to take further steps on INV-25469, but our patience is not unlimited.
+
+Ledgerline Billing"

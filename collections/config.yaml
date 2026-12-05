@@ -1,0 +1,175 @@
+# Workstream B parameters. Each open question carries the assumption in force.
+# Change a number here, rerun `python collections/engine.py`, nothing else.
+
+as_of_default: "2026-10-31"
+
+# Send control (human review, Dana): supervised for the first weeks.
+send_mode: supervised        # supervised = every send needs one click by Marcus; auto = unreviewed sends allowed outside top 50
+sends_enabled: true          # global off switch; false turns every would-be send into a hold (rule HOLD_SENDS_PAUSED)
+send_switch_file: state/send_switch.json   # optional override written by the UI: {"sends_enabled": false}
+
+# Stages (collections_policy.md)
+courtesy_days_before_due: 5
+stages_days_past_due: [7, 21, 45]
+phone_after_reminder_days: 14
+escalate_vp_days_past_due: 90
+card_retry_days: 7                 # billing_engine_rewrite_2026.md: three retries over seven days
+card_writeoff_days: 150
+card_escalate_days_since_issue: 120
+
+# Top 50: open question 1 to Maya. Assumption: ARR of the contract in force, rank <= 50 (A computes is_top50).
+top_n: 50
+
+# Ticket signals
+ticket_reader: rules         # review I: ignored. Decisions read tickets by rules; AI enters only through the AI ticket reader switch (ai_legal_cleared, then Dana)
+                             # rules = AI fully off
+hold_min_confidence: 0.6     # signal at or above this holds or escalates
+review_min_confidence: 0.4   # between review_min and hold_min: the account pauses until Marcus reads it (HOLD_TICKET_UNREAD)
+unlinked_dispute_issue_window_days: 31   # a dispute that names no invoice holds the customer's invoices issued up to this many days after the ticket
+# A vague ticket (between review_min and hold_min) pauses its account until it is read, with no expiry (COO,
+# 2026-12-04: "until someone has read them"); unread for hold_escalate_after_days, the hold goes to Dana.
+payment_claim_lookback_days: 60
+# Rules-only fallback (review B, 2026-12-04). AI stays off until Legal confirms the DPA, so the rules reader
+# runs alone. A ticket the rules cannot classify but that talks about our charges (charge, proration, credit,
+# refund, plan change) or privacy puts that customer's due reminders in Marcus's review queue, never a send.
+rules_unclassified_review: true
+# Like a vague ticket, it pauses the account until read, with no expiry (review 2026-12-04: T880010, Holloway).
+
+# What counts as an open support escalation (open question 2). Assumption: an open ticket with one of these priorities.
+open_escalation_priorities: [urgent]
+
+# Account manager notice (open question 3). Assumption: FYI digest before contact, not an approval.
+am_notice: fyi
+
+# Contacts (Maya: contacts are not trustworthy). Assumption: a customer whose billing contact list still holds a
+# person who left the firm gets a person's check before any reminder.
+review_when_stale_contact: true
+
+# Holds: owner, age, way out (human review plan)
+hold_escalate_after_days: 14
+# Who signs customer emails (Maya, 2026-12-04): Priya Nair runs the desk from day one, Marcus Bell from March, Priya
+# again after her leave. The latest schedule entry on or before the day wins; before the first, desk_owner.
+# Only the signature follows this; Marcus's queue, hours and the evaluation stay his (drafting.signer).
+desk_owner: Priya Nair
+ar_inbox: ar@ledgerline.example   # Reply-To on every customer email (shared AR inbox, Maya)
+desk_owner_schedule:
+  - {from: 2027-03-01, name: Marcus Bell}
+  # - {from: <date Priya returns>, name: Priya Nair}   # add when her return date is set
+people:
+  ar_owner: Marcus Bell
+  billing_support: Ana Duarte
+  vp_finance: Dana Ruiz
+  head_of_support: Sam Whitfield
+  coo: Maya Lindqvist
+  head_of_sales: Renata Kowalczyk
+# Desk holidays: days the desk does not open (no handoff lands on one, no re-watch day counts). Weekends never count.
+desk_holidays: [2026-12-25, 2027-01-01]
+
+# Disputes to fix (Maya, 2026-12-04, MAYA_LOG 08:47 to 08:51; part3/sql d01 to d09). A billing ticket (one that names an
+# unpaid invoice) marked solved while the invoice is unchanged (no fix or credit note logged, no reissue, no payment)
+# goes to the desk owner (desk_owner_schedule) the next working morning, on this clock. Past it, it goes to Dana; a
+# top-50 account goes to Dana from day one. Rules only, no AI.
+dispute_clock_days: 14
+# Start-up batch (REVIEW_K M3; Maya 08:51: the backlog is Priya's "job done the new way", Dana's time stays on top 50).
+# From go-live, every dispute already waiting on the go-live morning starts its clock on go-live day, stays with the
+# desk owner on go-live (Priya Nair; dispute_backlog_owner overrides) after March, and goes to Dana only if top 50.
+# Disputes handed over after go-live run on the clock above. Past-day-14 to Dana is a builder proposal for Dana.
+dispute_go_live: 2026-12-07
+# docs/pricing_and_packaging.md: "Account executives may discount up to 10% on a first-year contract. Multi-year
+# discounts are not offered." A promise of a bigger discount, or any multi-year discount, is flagged "off-list promise"
+# for people.coo and people.head_of_sales (no automatic credit).
+dispute_max_list_discount_pct: 10
+
+# Re-watch when the desk owner returns (Maya, 2026-12-04, MAYA_LOG 08:53 to 08:54). When desk_owner_schedule hands the
+# desk back to someone who ran it before, every graduated template waits for the returning owner's click for the
+# later of rewatch_working_days working days (holiday weeks and desk_holidays not counted) and rewatch_min_sends sends
+# of that template. Sent unchanged: off the click again, count kept (after Dana's sign-off when
+# rewatch_needs_dana_signoff). Edited: stays on the click, fresh count (auto_reverted by "system (re-watch)").
+rewatch_working_days: 5
+rewatch_min_sends: 1
+rewatch_needs_dana_signoff: true   # the brief: "comes off again with Dana's sign-off and keeps its count"
+# A backup (backup_users) re-watches only his first cover day, and only if he logged nothing in this many days.
+rewatch_cover_gap_days: 60
+
+# Payment plans (COO, 2026-12-04). Marcus or Dana puts an account on hold with the reason "payment plan" (action
+# account_held, item_key account:<customer_id>), or plans.py imports a schedule. No plan sheet exists in the data room.
+payment_plans_file: state/payment_plans.csv   # written by `python collections/plans.py import <csv>`; absent = no plans
+plan_grace_days: 3            # an instalment still unpaid this many days after its due date is missed (a review for Marcus)
+plan_lookback_days: 31        # payments from this many days before the first instalment count towards the plan
+plan_people: [Marcus Bell, Dana Ruiz]   # who may put an account on a payment plan hold
+# collections_policy.md: "Payment plans: the VP Finance can approve up to 90 days. Longer needs the CFO role, currently
+# held by the CEO." A plan longer than this (first to last instalment, or agreed_on to last) is flagged
+# "over 90 days: needs CFO approval (currently the CEO)" on Dana's screen and in the hold reason until Dana logs plan_approved.
+plan_vp_max_days: 90
+
+# Call routing (COO, 2026-12-04, MAYA_LOG: "Go with $5,000 ... calls under $1,000 into a second email ... softened
+# template ... never ... a held, disputed or top-50 account").
+call_to_dana_min_amount: 5000      # a call on an invoice of this amount or more goes to Dana's queue
+call_to_email_below_amount: 1000   # a call on an invoice under this amount becomes one second reminder email
+
+# Morning cut-off (Review F, 2026-12-04). The run on day D sees receipts received before D (receipts carry a date
+# only) and tickets created before this hour on D. The evaluation replay reads the same value.
+morning_cutoff_hour: 8
+
+# Send-time recheck (COO: chasing a payer is the number one failure). The 08:00 run builds the queue; nothing is
+# sent until the release at this hour, after the day's bank and Stripe receipts. At release every pending send is
+# re-checked against receipts dated that day (including an unapplied receipt from the same payer for the exact
+# amount) and tickets created before this hour; one that is covered is dropped and logged "paid before send".
+release_hour: 17
+
+# Backup user (COO, 2026-12-04). Ravi Quill (FP&A Analyst) works Marcus's queue when Marcus is out. He gets the same
+# view rules as Marcus (never the top 50) and Marcus's rights (payment-plan hold). Every action logs who did it; an
+# action by a backup also records who he was covering for (action_log.covering_for).
+backup_users:
+  - name: Ravi Quill
+    role: FP&A Analyst
+    covers: Marcus Bell
+# The off switch: anyone can turn sending off (or back on); Dana owns it and the screen says so.
+send_switch_owner: Dana Ruiz
+
+# Graduation to auto-send, per template (COO, 2026-12-04). Only these templates can graduate; day 21, day 45, second
+# reminders and calls never do. A week counts when every send of the template was approved without an edit or a
+# skip, no payer or disputer was chased and no draft failed the tone check. After graduate_after_weeks such weeks in
+# a row, Dana's click turns on auto-send for that template only. A later wrong chase reverts it to supervised.
+graduation_templates: [courtesy, day7, failed_card]
+graduate_after_weeks: 4
+graduation_min_clean_sends: 30     # Maya (03:15): AND at least this many clean sends of the template in those weeks
+graduation_max_empty_weeks: 1      # one quiet week neither counts nor breaks the run; a longer gap ends it (review G)
+# Maya (2026-12-04): holiday weeks (by their Monday). Like an empty week they neither count toward the clean weeks
+# nor break the run, and they do not use up graduation_max_empty_weeks. The tracker shows "holiday week, not counted".
+graduation_excluded_weeks: [2026-12-21, 2026-12-28]
+# Maya (03:22): an email above this amount always waits for Marcus's click, whatever the template, even after it
+# graduates (and in the global automatic mode). The cap is on the email: the total of every invoice it names (one
+# email per customer and template), and any invoice in it that needs a person keeps the whole email on his click.
+# Day 21, day 45, second reminders and calls never go without a click, in either mode (review G).
+# No dollar threshold applies to earning graduation.
+graduation_max_send_amount: 25000
+# cli_user: Ravi Quill    # optional: who a CLI run (plans.py import) logs when --user and COLLECTIONS_USER are unset
+
+# AI ticket reader switch (COO, 2026-12-04). Legal's written sign-off on the data agreement is the condition; Dana owns
+# the switch. While this is false the switch is greyed out ("waits for Legal's written sign-off") and nobody can turn
+# it on; no live model call is made even with an API key set. Then Dana picks Off, Shadow (AI label and quote shown
+# beside the rules decision, nothing changes) or Holds live (AI can only add holds; it never releases or sends).
+ai_legal_cleared: false
+# Go-live bar (Maya, 2026-12-04), written before the shadow month starts. Shown read-only on Dana's screen.
+ai_shadow_bar:
+  real_complaint: "the quoted words show the customer disputing or complaining about the invoice or service"
+  judged_by: Marcus Bell
+  checked_by: Dana Ruiz
+  min_real_catches_rules_missed: 1
+  max_false_alarms_per_real_catch: 10
+  rule: "Holds go live if at least 1 real catch the rules missed and no more than 10 false alarms per real catch."
+  weekly_review: "A Support reviewer (Ana Duarte or the Head of Support) reads the judged AI holds every week."
+  decided: "Once, at the end of the shadow period, on this written bar. Dana signs the decision."
+  zero_catches: "If the shadow period shows zero real catches, the switch returns to Off."
+ai_shadow_days: 90
+# Labelled examples (Maya, 2026-12-04): every judgment of an AI hold by Marcus or Ana is stored in
+# state/ai_judgments.db with only ticket_id, the quoted sentence, the call (real complaint / false alarm), who and when;
+# never the whole ticket. Never fed back into the reader; used only after the go-live decision, under Legal's
+# sign-off. Deleted when older than this many days or when its ticket is no longer in the tickets export (checked on
+# each morning run), whichever comes first. Dana can delete one by hand; every deletion is logged.
+ai_example_retention_days: 365   # proposed to Legal                 # the shadow period is a full quarter (Maya, 2026-12-04)
+
+# Renewals (Part 2 pilot, COO 2026-12-04): held back from account managers until collections runs cleanly. When true
+# the read-only Renewals (pilot) tab shows on Dana's view only (not Marcus or his backup).
+renewals_tab_enabled: true

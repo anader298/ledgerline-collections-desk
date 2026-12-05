@@ -1,0 +1,17 @@
+# generated
+build/
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+outbox/
+# state written by the app (action log, settings, off switch)
+state/*.db
+state/*.duckdb
+state/*.json
+# local only
+.env
+.env.*
+*.local.md
+.DS_Store
+floorplan/

@@ -1,0 +1,372 @@
+# Collections decision rules (schema: plan/04_rules_spec.md).
+# The evaluator (engine.py) runs condition_sql over the facts table `f` (one row per unpaid invoice,
+# columns built in engine.FACTS_SQL), in priority order. Lowest priority number that matches wins;
+# every other matching rule is recorded in `also_matched`.
+# policy_quote: list of verbatim fragments; each must appear in policy_source (checked by tests).
+# reason_template: one plain sentence for a person; {column} is filled from the facts row.
+
+- rule_id: NO_ACTION_REPLACED
+  priority: 1
+  outcome: no_action
+  stage: none
+  condition_sql: "replaced_by IS NOT NULL"   # COO 2026-12-04: Marcus marked this invoice "replaced by INV-x" (invoice_replaced)
+  policy_source: docs/processes.md
+  policy_quote: ["Fix and reissue when the customer queries it"]
+  reason_template: "Nothing on this invoice: {replaced_by_user} marked it replaced by {replaced_by} on {replaced_on}; reminders, holds and the reminder clock follow {replaced_by}."
+  release_condition: "n/a (the replacement carries on)."
+  owner: none
+  queue: none
+  test_cases: {hit: [], miss: []}
+
+- rule_id: HOLD_POSSIBLE_PAYMENT
+  priority: 10
+  outcome: hold
+  stage: any
+  condition_sql: "pay_block OR payment_claim"
+  policy_source: docs/processes.md
+  policy_quote: ["Matching lags three to five days, so invoices look unpaid when the money has arrived, and customers have been chased for invoices they already paid."]
+  reason_template: "Held: money that may pay this has already arrived or the customer says they paid ({pay_evidence}); confirm the match before anyone writes to {customer_name}."
+  release_condition: "Receipt applied in QuickBooks (invoice shows paid) or Marcus rejects every candidate match."
+  owner: Marcus Bell
+  queue: marcus
+  test_cases: {hit: [INV-25784, INV-25806, INV-25951, INV-25469, INV-25852, INV-25845, INV-25867], miss: [INV-25433]}
+
+- rule_id: ESCALATE_LEGAL_CHARGEBACK_CANCEL
+  priority: 20
+  outcome: escalate
+  stage: any
+  condition_sql: "escalation"
+  policy_source: docs/sla_policy.md
+  policy_quote: ["Tickets that mention legal action, a regulator, a chargeback or cancellation go to the Head of Support within one hour."]
+  reason_template: "Escalated: {customer_name} raised legal action, a regulator, a chargeback or cancellation in support ({escalation_evidence}); no reminder goes out, the Head of Support and VP Finance decide the next step."
+  release_condition: "Head of Support records hold_released after the account is settled."
+  owner: Sam Whitfield (Head of Support), copy Dana Ruiz
+  queue: head_of_support
+  test_cases: {hit: [INV-25718], miss: []}
+
+- rule_id: HOLD_DISPUTE
+  priority: 30
+  outcome: hold
+  stage: any
+  condition_sql: "dispute"
+  policy_source: docs/collections_policy.md
+  policy_quote: ["Do not chase an invoice the customer has disputed, or a customer with an open support escalation, until the account manager says so."]
+  decision_source: MAYA_LOG.md
+  decision_quote: ["a disputed invoice stays on hold until Finance confirms it was corrected or the customer accepted it"]
+  reason_template: "Held: {customer_name} disputed this bill in support on {dispute_since} ({dispute_evidence}); a closed ticket does not mean it was fixed."
+  release_condition: "Finance confirms the invoice was corrected, or the customer accepts it (action hold_released). Ticket status never releases it."
+  owner: Marcus Bell, copy Ana Duarte
+  queue: marcus
+  test_cases: {hit: [INV-25787, INV-25712, INV-25730, INV-25834, INV-25765, INV-25811], miss: []}
+
+- rule_id: HOLD_ACCOUNT_DISPUTE
+  priority: 35
+  outcome: hold
+  stage: any
+  condition_sql: "account_dispute"   # COO 2026-12-04: a dispute pauses the whole account while it is open
+  policy_source: docs/collections_policy.md
+  policy_quote: ["Do not chase an invoice the customer has disputed, or a customer with an open support escalation, until the account manager says so."]
+  decision_source: MAYA_LOG.md
+  decision_quote: ["pause reminders on the whole account while the dispute is open"]
+  reason_template: "Account paused: {customer_name} disputes {account_dispute_invoices} ({account_dispute_evidence}); this invoice goes into the same conversation when Marcus or Ana sends the corrected invoice."
+  release_condition: "The linked dispute is released (hold_released on the disputed invoice) or paid; or someone releases this invoice on the Held screen."
+  owner: Marcus Bell or Ana Duarte
+  queue: marcus
+  test_cases: {hit: [], miss: []}
+
+- rule_id: REVIEW_PLAN_MISSED
+  priority: 36
+  outcome: human_review
+  stage: plan
+  condition_sql: "plan_missed"   # an imported plan's instalment unpaid {plan_grace_days} days after its due date
+  policy_source: docs/collections_policy.md
+  policy_quote: ["Payment plans: the VP Finance can approve up to 90 days."]
+  reason_template: "Plan instalment missed: {customer_name}'s instalment of ${plan_missed_amount} due {plan_missed_due} has not arrived; Marcus decides whether to keep the plan or end it. No reminder goes out."
+  release_condition: "Marcus keeps the plan (plan_miss_reviewed) or ends it (plan_ended); never an automatic reminder."
+  owner: Marcus Bell
+  queue: marcus
+  test_cases: {hit: [], miss: []}
+
+- rule_id: HOLD_PAYMENT_PLAN
+  priority: 37
+  outcome: hold
+  stage: any
+  condition_sql: "plan_hold"   # COO 2026-12-04: account on hold with reason "payment plan", or an imported plan paid on time
+  policy_source: docs/processes.md
+  policy_quote: ["Agree payment plans and log them in a spreadsheet"]
+  reason_template: "Account on a payment plan: {plan_note}; no reminder goes to {customer_name} while it runs."
+  release_condition: "Marcus or Dana releases the account (account_released), the plan ends (plan_ended), or an instalment is missed (then a review for Marcus)."
+  owner: Marcus Bell
+  queue: marcus
+  test_cases: {hit: [], miss: []}
+
+- rule_id: HOLD_OPEN_ESCALATION
+  priority: 40
+  outcome: hold
+  stage: any
+  condition_sql: "open_escalation"
+  policy_source: docs/collections_policy.md
+  policy_quote: ["Do not chase an invoice the customer has disputed, or a customer with an open support escalation, until the account manager says so."]
+  reason_template: "Held: {customer_name} has an open urgent support ticket ({open_escalation_evidence}); wait for the account manager."
+  release_condition: "Ticket solved, or the account manager says go (action hold_released)."
+  owner: account manager
+  queue: account_manager
+  test_cases: {hit: [], miss: []}
+
+- rule_id: HOLD_CARD_RETRY_WINDOW
+  priority: 50
+  outcome: hold
+  stage: failed_card
+  condition_sql: "in_card_retry"
+  policy_source: docs/billing_engine_rewrite_2026.md
+  policy_quote: ["Three retries over seven days, with an email to the client after each"]
+  reason_template: "Waiting: the billing engine is still retrying this card until {card_retry_until} and emails the client each time, so we stay quiet."
+  release_condition: "Automatic on the day after the third retry ({card_retry_until})."
+  owner: billing engine (no person)
+  queue: none
+  test_cases: {hit: [], miss: [INV-25433]}
+
+- rule_id: ESCALATE_CARD_WRITEOFF_RISK
+  priority: 55
+  outcome: escalate
+  stage: failed_card
+  condition_sql: "payment_method = 'card' AND days_since_issue >= {card_escalate_days_since_issue}"
+  policy_source: docs/collections_policy.md
+  policy_quote: ["Card invoices unpaid after 150 days are written off automatically."]
+  reason_template: "Escalated: this card invoice is {days_since_issue} days old and is written off automatically at 150 days ({writeoff_date}); VP Finance decides whether to chase or let it go."
+  release_condition: "Paid, or VP Finance accepts the write-off."
+  owner: Dana Ruiz
+  queue: dana
+  test_cases: {hit: [INV-25433], miss: []}
+
+- rule_id: ESCALATE_90_DAYS
+  priority: 60
+  outcome: escalate
+  stage: d90
+  condition_sql: "days_past_due >= {escalate_vp_days_past_due}"
+  policy_source: docs/process_maps.md
+  policy_quote: ["Still unpaid at 90 days?", "Escalate to VP Finance"]
+  reason_template: "Escalated: {days_past_due} days past due; policy moves anything unpaid at 90 days to the VP Finance."
+  release_condition: "Paid, payment plan agreed, or VP Finance decides."
+  owner: Dana Ruiz
+  queue: dana
+  test_cases: {hit: [], miss: []}
+
+- rule_id: HOLD_BY_PERSON
+  priority: 65
+  outcome: hold
+  stage: any
+  condition_sql: "person_hold"   # review B open item: Marcus held a review item with a reason (action review_held)
+  policy_source: docs/collections_policy.md
+  policy_quote: ["Do not chase an invoice the customer has disputed, or a customer with an open support escalation, until the account manager says so."]
+  reason_template: "Held by {held_by} on {held_on}: {held_note}"
+  release_condition: "Someone releases it on the Held screen (hold_released)."
+  owner: Marcus Bell
+  queue: marcus
+  test_cases: {hit: [], miss: []}
+
+- rule_id: HOLD_TICKET_UNREAD
+  priority: 67
+  outcome: hold
+  stage: any
+  condition_sql: "unclear"   # COO 2026-12-04: vague complaints pause the whole account until someone has read them
+  policy_source: docs/collections_policy.md
+  policy_quote: ["Do not chase an invoice the customer has disputed, or a customer with an open support escalation, until the account manager says so."]
+  decision_source: MAYA_LOG.md
+  decision_quote: ["Treat the 8 vague complaints the same way until someone has read them."]
+  reason_template: "Account paused: a ticket from {customer_name} may question our bill ({unclear_evidence}); nothing goes to this account until someone reads it. It does not expire; unread for {hold_escalate_after_days} days, it goes to Dana."
+  release_condition: "Marcus (or Dana, once escalated) marks the ticket read (ticket_read). To keep holding after reading, he holds with a reason."
+  owner: Marcus Bell
+  queue: marcus
+  test_cases: {hit: [], miss: []}
+
+- rule_id: REVIEW_TOP50
+  priority: 70
+  outcome: human_review
+  stage: from_facts
+  condition_sql: "is_top50 AND would_send"   # review B: would_send, so an item clears once its reminder is logged
+  policy_source: docs/collections_policy.md
+  policy_quote: ["Nothing goes to one of the 50 largest accounts without a person reading it first."]
+  reason_template: "Call: {customer_name} is a top 50 account (rank {arr_rank}) and owes ${amount_fmt}, {days_past_due} days late; Dana calls first, a draft is ready for after the call."
+  release_condition: "Dana logs the call (call_logged) or approves the draft."
+  owner: Dana Ruiz
+  queue: dana
+  test_cases: {hit: [INV-25662, INV-25873], miss: []}
+
+- rule_id: REVIEW_CALL_DANA
+  priority: 78
+  outcome: human_review
+  stage: phone
+  condition_sql: "call_due AND amount >= {call_to_dana_min_amount}"   # COO 2026-12-04: calls of $5,000 or more go to Dana
+  policy_source: docs/process_maps.md
+  policy_quote: ["Paid within 14 days?", "Phone call, offer payment plan"]
+  decision_source: MAYA_LOG.md
+  decision_quote: ["Go with $5,000.", "those are the judgment conversations I want senior people having"]
+  reason_template: "Call (Dana): no payment 14 days after the reminder sent on {last_send_date} and ${amount_fmt} is owed; phone {contact_name} and offer a payment plan (up to 90 days is Dana's to approve)."
+  release_condition: "Dana logs the call (call_logged) or the invoice is paid."
+  owner: Dana Ruiz
+  queue: dana
+  test_cases: {hit: [], miss: []}
+
+- rule_id: SEND_SECOND_REMINDER
+  priority: 79
+  outcome: send
+  stage: second_reminder
+  # COO 2026-12-04: a call under $1,000 becomes one second email. Review 2026-12-04: never to a missing or stale
+  # contact; that case falls through to REVIEW_NO_VALID_CONTACT (90), like every other email.
+  condition_sql: "second_email_due AND sends_enabled AND contact_email IS NOT NULL AND NOT (coalesce(contact_is_stale, FALSE) AND {review_when_stale_contact})"
+  policy_source: docs/process_maps.md
+  policy_quote: ["Paid within 14 days?", "Phone call, offer payment plan"]
+  decision_source: MAYA_LOG.md
+  decision_quote: ["Turning calls under $1,000 into a second email is fine, provided it uses the softened template and never applies to a held, disputed or top-50 account."]
+  reason_template: "Send: no payment 14 days after the reminder sent on {last_send_date}; ${amount_fmt} is under the second-email limit and nothing holds the account, so a second, softer email goes instead of a call."
+  release_condition: "n/a (once per invoice; the next call stays with Marcus)."
+  owner: Marcus Bell
+  queue: marcus
+  test_cases: {hit: [], miss: []}
+
+- rule_id: REVIEW_CALL_PAYMENT_PLAN
+  priority: 80
+  outcome: human_review
+  stage: phone
+  condition_sql: "call_due AND NOT second_email_due"
+  policy_source: docs/process_maps.md
+  policy_quote: ["Paid within 14 days?", "Phone call, offer payment plan"]
+  reason_template: "Call: no payment 14 days after the reminder sent on {last_send_date}; phone {contact_name} and offer a payment plan (up to 90 days needs VP Finance)."
+  release_condition: "Call logged (call_logged) or invoice paid."
+  owner: Marcus Bell
+  queue: marcus
+  test_cases: {hit: [], miss: []}
+
+- rule_id: REVIEW_NO_VALID_CONTACT
+  priority: 90
+  outcome: human_review
+  stage: from_facts
+  condition_sql: "(would_send OR second_email_due) AND (contact_email IS NULL OR (contact_is_stale AND {review_when_stale_contact}))"   # second_email_due: the second email gets the same check
+  policy_source: docs/processes.md
+  policy_quote: ["billing contacts go stale"]
+  reason_template: "Check contact: {customer_name} still has a billing contact who left the firm on its invoice emails ({stale_contacts}); confirm who should get this before it goes."
+  release_condition: "Marcus confirms the recipient and approves."
+  owner: Marcus Bell
+  queue: marcus
+  test_cases: {hit: [], miss: []}
+
+- rule_id: HOLD_SENDS_PAUSED
+  priority: 95
+  outcome: hold
+  stage: from_facts
+  condition_sql: "(would_send OR second_email_due) AND NOT sends_enabled"
+  policy_source: docs/collections_policy.md
+  policy_quote: ["The CEO reads complaints about collections personally."]
+  reason_template: "Paused: all reminders are switched off; this {stage} reminder waits until sends are switched back on."
+  release_condition: "Dana or Marcus switches sends back on."
+  owner: Dana Ruiz
+  queue: none
+  test_cases: {hit: [], miss: []}
+
+- rule_id: SEND_FAILED_CARD
+  priority: 100
+  outcome: send
+  stage: failed_card
+  condition_sql: "would_send AND stage = 'failed_card'"
+  policy_source: docs/processes.md
+  policy_quote: ["Failed card payments are rarely followed up."]
+  reason_template: "Send: the card failed and all three automatic retries ended on {card_retry_until}; send the card-update note with the payment link."
+  release_condition: "n/a"
+  owner: Marcus Bell
+  queue: marcus
+  test_cases: {hit: [], miss: [INV-25433]}
+
+- rule_id: SEND_STAGE_45
+  priority: 110
+  outcome: send
+  stage: d45
+  condition_sql: "would_send AND stage = 'd45'"
+  policy_source: docs/collections_policy.md
+  policy_quote: ["Reminders: a courtesy note 5 days before the due date, then at 7, 21 and 45 days past due."]
+  reason_template: "Send: {days_past_due} days late, the 45-day reminder is due{history_note}."
+  release_condition: "n/a"
+  owner: Marcus Bell
+  queue: marcus
+  test_cases: {hit: [], miss: []}
+
+- rule_id: SEND_STAGE_21
+  priority: 120
+  outcome: send
+  stage: d21
+  condition_sql: "would_send AND stage = 'd21'"
+  policy_source: docs/collections_policy.md
+  policy_quote: ["Reminders: a courtesy note 5 days before the due date, then at 7, 21 and 45 days past due."]
+  reason_template: "Send: {days_past_due} days late, the 21-day reminder is due{history_note}."
+  release_condition: "n/a"
+  owner: Marcus Bell
+  queue: marcus
+  test_cases: {hit: [], miss: []}
+
+- rule_id: SEND_STAGE_7
+  priority: 130
+  outcome: send
+  stage: d7
+  condition_sql: "would_send AND stage = 'd7'"
+  policy_source: docs/collections_policy.md
+  policy_quote: ["Reminders: a courtesy note 5 days before the due date, then at 7, 21 and 45 days past due."]
+  reason_template: "Send: {days_past_due} days late, the 7-day reminder is due{history_note}."
+  release_condition: "n/a"
+  owner: Marcus Bell
+  queue: marcus
+  test_cases: {hit: [], miss: []}
+
+- rule_id: SEND_COURTESY
+  priority: 140
+  outcome: send
+  stage: courtesy
+  condition_sql: "would_send AND stage = 'courtesy'"
+  policy_source: docs/collections_policy.md
+  policy_quote: ["Reminders: a courtesy note 5 days before the due date", "Card customers are charged on the invoice date."]
+  reason_template: "Send: due on {due_date}; courtesy note for a bank-transfer invoice{history_note}."
+  release_condition: "n/a"
+  owner: Marcus Bell
+  queue: marcus
+  test_cases: {hit: [], miss: []}
+
+- rule_id: NO_ACTION_DISMISSED
+  priority: 195
+  outcome: no_action
+  stage: from_facts
+  condition_sql: "stage IS NOT NULL AND stage_dismissed AND NOT stage_already_sent"   # action review_dismissed
+  policy_source: docs/collections_policy.md
+  policy_quote: ["Reminders: a courtesy note 5 days before the due date, then at 7, 21 and 45 days past due."]
+  reason_template: "Nothing today: {dismissed_by} dismissed the {stage} review on {stage_dismissed_on} ({dismissed_note}); the next reminder stage brings it back."
+  release_condition: "Next reminder stage."
+  owner: none
+  queue: none
+  test_cases: {hit: [], miss: []}
+
+- rule_id: NO_ACTION_WAITING
+  priority: 200
+  outcome: no_action
+  stage: from_facts
+  condition_sql: "stage IS NOT NULL AND stage_already_sent"
+  policy_source: docs/process_maps.md
+  policy_quote: ["Paid within 14 days?"]
+  reason_template: "Nothing today: the {stage} reminder went out on {last_send_date}; waiting 14 days before a call."
+  release_condition: "n/a"
+  owner: none
+  queue: none
+  test_cases: {hit: [], miss: []}
+
+- rule_id: NO_ACTION_NOT_DUE
+  priority: 210
+  outcome: no_action
+  stage: none
+  condition_sql: "TRUE"
+  policy_source: docs/collections_policy.md
+  policy_quote: ["Invoices are due 30 days from issue. Card customers are charged on the invoice date."]
+  reason_template: "Nothing today: due {due_date} ({days_past_due} days past due); no reminder is scheduled yet."
+  release_condition: "n/a"
+  owner: none
+  queue: none
+  test_cases: {hit: [], miss: []}
+
+# Side effect on every send and every hold (not a decision): NOTIFY_AM
+# policy: docs/collections_policy.md "Tell the account manager before finance contacts one of their accounts."

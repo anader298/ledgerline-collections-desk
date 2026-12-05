@@ -1,0 +1,6 @@
+# Demo-ready defaults (UI_AUDIT item 16): no Deploy button or developer menu in the top bar.
+[client]
+toolbarMode = "minimal"
+
+[browser]
+gatherUsageStats = false
