@@ -1,5 +1,7 @@
 # Collections Desk
 
+> **10 Dec 2026: [v2](https://github.com/anader298/ledgerline-collections-desk/tree/v2) after reviewer feedback, with a one-click "Open in Codespaces" button.** This branch is the version submitted on 4 Dec, also frozen at tag [`submitted-2026-12-04`](https://github.com/anader298/ledgerline-collections-desk/tree/submitted-2026-12-04).
+
 Each morning it checks Ledgerline's bank, ledger and support tickets for every unpaid invoice and shows Marcus Bell, the staff accountant, only what needs him that day, with the reason. Anyone who paid or is disputing is held.
 
 It never sends email (messages go to a local outbox folder for a person to send) and never writes to QuickBooks or the data room.
