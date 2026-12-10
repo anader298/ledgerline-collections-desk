@@ -39,6 +39,7 @@ def test_view_radio_keeps_its_id_so_back_to_back_switches_both_land(scratch):
     at.query_params["screen"] = "held"
     at.run()
     assert not at.exception
+    at.sidebar.toggle(key="show_extras").set_value(True).run()        # v2: Renewals sits behind "Show extras"
     radio = at.sidebar.radio(key="screen")
     first_id = radio.id
     for target in ("disputes", "sent", "held", "renewals"):

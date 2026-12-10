@@ -30,7 +30,9 @@ import recon  # noqa: E402
 TOOL = HERE.parent
 # The data room is not in the repo. Point DATA_ROOM at the folder that holds README.md, finance/, support/ ...
 # Default: ../ledgerline-data-room, a folder next to the repo (README "Run it").
-DEFAULT_DATA_ROOM = Path(os.environ.get("DATA_ROOM") or TOOL.parent / "ledgerline-data-room")
+# v2: the repo bundles the fictional data room in demo-data/; it is the default when present
+_BUNDLED = TOOL / "demo-data" / "ledgerline-data-room"
+DEFAULT_DATA_ROOM = Path(os.environ.get("DATA_ROOM") or (_BUNDLED if _BUNDLED.is_dir() else TOOL.parent / "ledgerline-data-room"))
 
 
 def check_data_room(data_room: Path) -> None:

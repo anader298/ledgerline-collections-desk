@@ -1,5 +1,32 @@
 # Collections Desk
 
+> **This is v2, made on 10 December 2026 after the reviewer's feedback.** The version handed in on 4 December is unchanged at tag [`submitted-2026-12-04`](https://github.com/anader298/ledgerline-collections-desk/tree/submitted-2026-12-04) (and on `main`). What changed is listed under [What changed in v2](#what-changed-in-v2).
+
+## Try it in one click
+
+[![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/anader298/ledgerline-collections-desk?ref=v2&quickstart=1)
+
+Press the button, then **Create codespace**. GitHub builds a machine in the browser, loads the case data and starts the desk; it opens in a new tab after about 2 to 4 minutes (if it does not, open the **Ports** tab and click the globe beside 8501). Sign in with any name; in this demo every password is `ledgerline-demo`. It needs a GitHub account and runs on the free Codespaces hours every account has. The fictional Ledgerline data room ships in `demo-data/` (its README: "Use any of it, in any way, to build your tool").
+
+Then try this (two minutes): sign in as Marcus Bell, scroll to Ready to send, click Send on Whitlock Design Partnership (INV-25933), then Send on Delacroix, Jessop & Co (INV-25834). Click "Run the 17:00 release now" and open Sent log: Whitlock is written to the outbox; Delacroix is dropped for the dispute in ticket T881039.
+
+On your own machine: `sh run.sh` and open http://localhost:8501 (Python 3.12 or newer; the data room in `demo-data/` is used by default).
+
+## What changed in v2
+
+| Reviewer's point | What v2 does |
+|---|---|
+| Nobody ran it: the link was a repo, not a running tool | One-click Codespaces button above; the data room is bundled, so nothing has to be downloaded or placed beside the repo |
+| No sign-in: Dana's controls depended on a name picked from a dropdown | Sign-in with name and password (`collections/auth.py`, salted PBKDF2 hashes in `state/users.json`). Rights follow the signed-in name; only Dana Ruiz changes supervised mode or the AI switch. Demo mode lets anyone without a stored password use the shared demo password; `DESK_DEMO_LOGIN=0` turns it off |
+| Data limit: saved labels show ticket text went to Claude before the Legal gate | Said plainly on the AI replay screen: the labels were made during the build, by the coding session reading the case's fictional tickets, ahead of the gate the desk asks for. The tool's own gate is tightened: the live ticket reader now needs Legal's sign-off in config **and** the provider agreement flag, whatever the caller passes. `tests/test_v2_data_gate.py` pins that no ticket text can leave while `ai_legal_cleared` is false |
+| Lead Desk: "630 real" versus "synthetic", never answered | One line on the Lead Desk screen: the 630 are every form since 1 September in the case data room, so real records of that data room; the company is fictional, so the numbers are measured on synthetic data. 15.2% in plain words: of 559 booking links, none went to a known bad type, 85 went to leads turned down without a reason, so up to about 1 in 7 could have been wrong |
+| Hours rest on assumed minutes per item | A Start/Stop timer in the sidebar logs real sessions (`collections/timing.py`, `state/time_log.jsonl`) and shows measured minutes per item beside the estimate. The 1.62 h a week stays an estimate until there are real sessions |
+| Scope spread: Lead Desk, Renewals and FIN-6 added late | The Lead Desk and Renewals sit behind a "Show extras" switch; collections (FIN-1, FIN-2) is what opens. Lead Desk users still see their own screen |
+| Automation: every send needs a click and a manual Gmail send; Marcus keys receipts into QuickBooks | Not changed. Supervised sending is deliberate until each template earns its graduation; sending through the mail API and a QuickBooks import file are next, after the company's sign-in |
+
+The rest of this README is the hand-in README, with the run instructions and limits updated for v2.
+
+
 Each morning it checks Ledgerline's bank, ledger and support tickets for every unpaid invoice and shows Marcus Bell, the staff accountant, only what needs him that day, with the reason. Anyone who paid or is disputing is held.
 
 It never sends email (messages go to a local outbox folder for a person to send) and never writes to QuickBooks or the data room.
@@ -20,7 +47,7 @@ The first morning carries the backlog: 50 things, about 72 minutes. Across the r
 
 ## Run it
 
-You need Python 3.12 or newer and the Ledgerline data room. **The data room is not included** in this repo or the zip: use the `ledgerline-data-room` folder from the case download (it holds `README.md` and folders such as `finance/`, `sales/`, `support/` and `docs/`).
+You need Python 3.12 or newer. **v2 bundles the data room** in `demo-data/ledgerline-data-room` and uses it by default; the hand-in version did not include it, and the instructions below for pointing `DATA_ROOM` at your own copy still work.
 
 From GitHub:
 ```
@@ -85,11 +112,11 @@ The collections desk is the hand-in. The tabs below were built after it was work
 
 ## Known limits
 
-- No authentication: anyone can pick Dana's name. Before real use it needs the company's sign-in.
+- v2 has its own sign-in (demo password on by default). Before real use it should sit behind the company's sign-in (SSO).
 - No reminder history exists, so the effect of reminders on payment speed cannot be measured yet.
 - No invoice versions, credit notes or payment plans in the data; those rules are tested on made-up cases only.
 - Contacts, account managers and ticket categories are 31 October snapshots.
-- Marcus's hours (an estimated 1.62 a week) come from assumed minutes per item, not timings.
+- Marcus's hours (an estimated 1.62 a week) come from assumed minutes per item. v2 adds a timer that measures real sessions; there are none yet.
 - The repo runs on the data-room snapshot of 31 October 2026. On a live day someone loads that morning's bank, ledger and ticket exports, starts the 17:00 release and sends the outbox from Gmail by hand; those steps are not in the hours estimate.
 - The 08:00 day-two check in the Monday brief is a written procedure read from the Sent log, not a screen of its own.
 

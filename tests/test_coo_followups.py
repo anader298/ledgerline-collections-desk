@@ -176,12 +176,12 @@ def test_app_shows_the_covering_banner_and_switch_owner(scratch):
     at.query_params["user"] = "Ravi Quill"
     at.run()
     assert not at.exception
-    assert at.sidebar.selectbox[0].value == "Ravi Quill"
+    assert any(m.value == "**Ravi Quill**" for m in at.sidebar.markdown)   # v2: signed in, no name dropdown
     text = " ".join(m.value for m in at.markdown)
     assert "Ravi Quill (FP&A Analyst) is covering for Marcus" in text
     assert any("Owner: Dana Ruiz" in c.value for c in at.sidebar.caption)
-    assert at.sidebar.toggle[0].label == "Sending on" and not at.sidebar.toggle[0].disabled     # anyone can use the off switch
-    assert at.sidebar.toggle[1].disabled                                               # supervised mode is Dana's
+    assert at.sidebar.toggle(key="tg_sending_on").label == "Sending on" and not at.sidebar.toggle(key="tg_sending_on").disabled     # anyone can use the off switch
+    assert at.sidebar.toggle(key="tg_supervised").disabled                                               # supervised mode is Dana's
     # a click by Ravi is logged as Ravi
     send = [btn for btn in at.button if btn.key and btn.key.startswith("dec:") and btn.key.endswith("go")
             and btn.label == "Send"]

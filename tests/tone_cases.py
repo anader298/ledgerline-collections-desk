@@ -22,7 +22,8 @@ import tone  # noqa: E402
 AS_OF = "2026-10-31"
 BASE_INVOICE = "INV-25890"
 # The data room is not in the repo: DATA_ROOM (as run.sh, the Makefile and collections/build.py read it)
-DATA_ROOM_TEMPLATES = Path(os.environ.get("DATA_ROOM") or Path(__file__).resolve().parents[1].parent / "ledgerline-data-room") / "docs" / "templates"
+_BUNDLED = Path(__file__).resolve().parents[1] / "demo-data" / "ledgerline-data-room"   # v2: bundled data room
+DATA_ROOM_TEMPLATES = Path(os.environ.get("DATA_ROOM") or (_BUNDLED if _BUNDLED.is_dir() else Path(__file__).resolve().parents[1].parent / "ledgerline-data-room")) / "docs" / "templates"
 
 # The original 45-day template, verbatim from docs/templates/collections.md (Greg, Aug 2022)
 OLD_DAY45_SUBJECT = "FINAL NOTICE: account suspension - invoice {{invoice_number}}"

@@ -109,9 +109,8 @@ def test_app_lead_desk_tab_renders(scratch):
     at.run()
     assert not at.exception
     assert "Lead Desk (SAL-1)" in at.sidebar.radio[0].options
-    assert at.sidebar.selectbox[0].value == "Jules Tan"
+    assert any(m.value == "**Jules Tan**" for m in at.sidebar.markdown)   # v2: signed in, no name dropdown
     text = " ".join(m.value for m in at.markdown)
-    assert "demo identity selector, not authentication" in at.sidebar.selectbox[0].help.lower()
     assert "Links awaiting Jules's click" in text and "Backlog: 199 partner referrals and event scans" in text
     assert "5 opportunities from these leads within six weeks, each confirmed by Renata" in text
     assert "The data is synthetic" in text and "0 to 15.2%" in text

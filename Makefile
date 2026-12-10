@@ -5,7 +5,7 @@
 # make screens  refresh the screenshots in docs/screens/ (needs playwright and a running app)
 # Env: DATA_ROOM (see run.sh), PY (Python to use)
 PY ?= $(shell if [ -x ../.venv/bin/python ]; then echo ../.venv/bin/python; elif [ -x .venv/bin/python ]; then echo .venv/bin/python; else echo python3; fi)
-DATA_ROOM ?= ../ledgerline-data-room
+DATA_ROOM ?= $(shell if [ -d demo-data/ledgerline-data-room ]; then echo demo-data/ledgerline-data-room; else echo ../ledgerline-data-room; fi)
 export DATA_ROOM
 
 .PHONY: run data test eval eval-data screens

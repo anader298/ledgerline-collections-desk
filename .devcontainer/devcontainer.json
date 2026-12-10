@@ -1,0 +1,16 @@
+{
+  "name": "Collections Desk (Ledgerline)",
+  "image": "mcr.microsoft.com/devcontainers/python:3.12",
+  "hostRequirements": { "cpus": 2 },
+  "containerEnv": { "PYTHON": "python", "DATA_ROOM": "demo-data/ledgerline-data-room" },
+  "postCreateCommand": "python -m pip install -q --disable-pip-version-check -r requirements.txt && python -I collections/build.py --data-room demo-data/ledgerline-data-room --as-of 2026-10-31",
+  "postAttachCommand": { "desk": "sh run.sh" },
+  "forwardPorts": [8501],
+  "portsAttributes": {
+    "8501": { "label": "Collections Desk", "onAutoForward": "openBrowser" }
+  },
+  "customizations": {
+    "codespaces": { "openFiles": ["README.md"] },
+    "vscode": { "extensions": [] }
+  }
+}

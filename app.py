@@ -52,6 +52,7 @@ st.markdown("""
 SCREENS = {"marcus": "Marcus: today", "dana": "Dana: calls and old holds", "am": "Account managers",
            "sent": "Sent log", "held": "Held", "disputes": "Disputes to fix", "ai_replay": "AI replay (test results, July to October)",
            "renewals": "Renewals (pilot)", "leads": "Lead Desk (SAL-1)"}
+EXTRAS = ("renewals", "leads")
 
 
 def money(x) -> str:
@@ -125,30 +126,61 @@ def apply_toggle(setting_key, widget_key, inverted, user):
         q.set_setting(setting_key, want, user, st.session_state.get("as_of", q.AS_OF_DEFAULT))
 
 
+try:   # a bad leads/config.toml or Lead Desk module must never take down the Collections screens (REVIEW_J M4)
+    import lead_tab  # noqa: PLC0415  (Lead Desk people: Jules, the four AEs, Renata)
+    lead_people = lead_tab.people()
+except Exception:  # noqa: BLE001
+    lead_people = []
+import auth  # noqa: E402  (v2: sign-in, collections/auth.py)
+_owner = q._cfg().get("desk_owner") or "Priya Nair"
+users = list(dict.fromkeys(q.known_users() + [_owner] + auth.account_managers() + lead_people))
+
+# v2 sign-in (reviewer feedback, 10 Dec 2026): rights follow a signed-in name, not a name picked from a dropdown.
+# Automated tests (tests/conftest.py sets DESK_TEST_SIGNIN=1) sign in from ?user= so they can open any screen.
+if "auth_user" not in ss and __import__("os").environ.get("DESK_TEST_SIGNIN") == "1":
+    ss.auth_user = ss.asked_user if ss.asked_user in users else users[0]
+if "auth_user" not in ss:
+    st.markdown("## Collections Desk")
+    st.markdown("<p class='muted'>Ledgerline finance: collections and payment matching. Sign in to see your part of "
+                "the queue.</p>", unsafe_allow_html=True)
+    with st.form("signin", border=True):
+        who_in = st.selectbox("Name", users, index=users.index(ss.asked_user) if ss.asked_user in users else 0)
+        pw_in = st.text_input("Password", type="password")
+        if st.form_submit_button("Sign in", type="primary"):
+            if auth.verify(who_in, pw_in, users):
+                ss.auth_user = who_in
+                q.log_action(ss.as_of, "signin", "signed_in", who_in)
+                st.rerun()
+            st.error("That name and password do not match.")
+    if auth.demo_on():
+        st.info(f"Demo: every password is **{auth.demo_password()}**. Try Marcus Bell (his daily list), Dana Ruiz "
+                "(VP Finance: the only one who can change supervised mode or the AI switch) or Priya Nair (runs the "
+                "desk from 7 December). In use, each person sets their own password, or the desk sits behind the "
+                "company's sign-in.")
+    st.stop()
+user = ss.auth_user
+
 with st.sidebar:
     st.markdown("### Ledgerline Desk")
-    # user switch (COO 2026-12-04): Marcus, his backup (Ravi Quill covers when Marcus is out), Dana, or a typed name
-    try:   # a bad leads/config.toml or Lead Desk module must never take down the Collections screens (REVIEW_J M4)
-        import lead_tab  # noqa: PLC0415  (Lead Desk people: Jules, the four AEs, Renata)
-        lead_people = lead_tab.people()
-    except Exception:  # noqa: BLE001
-        lead_people = []
-    users = q.known_users() + [n for n in lead_people if n not in q.known_users()] + ["Someone else"]
-    if "user_pick" not in ss:
-        asked = ss.asked_user or users[0]
-        ss.user_pick = asked if asked in users else "Someone else"
-        ss.user_name = "" if asked in users else asked
-    elif ss.user_pick not in users:
-        ss.user_pick = users[0]
-    WHO_HELP = ("Demo identity selector, not authentication: anyone can pick any name. Ravi Quill covers "
-                "Marcus's queue when Marcus is out. Every action is logged with this name.")
-    st.markdown("**Signed in as**", help=WHO_HELP)   # one style for every sidebar section head, widget labels collapsed
-    pick = st.selectbox("Signed in as", users, key="user_pick", label_visibility="collapsed", help=WHO_HELP)
-    user = (st.text_input("Name", key="user_name", placeholder="Your full name")
-            if pick == "Someone else" else pick).strip() or "unknown user"
-    st.caption("Demo identity selector, not authentication: every action is logged with this name.")
+    WHO_HELP = ("Signed in. Rights follow this name: only Dana Ruiz changes supervised mode or the AI switch. Ravi "
+                "Quill covers Marcus's queue when Marcus is out. Every action is logged with this name.")
+    st.markdown("**Signed in as**", help=WHO_HELP)
+    c_who, c_out = st.columns([3, 2], vertical_alignment="center")
+    c_who.markdown(f"**{user}**")
+    if c_out.button("Sign out", key="signout"):
+        q.log_action(ss.as_of, "signin", "signed_out", user)
+        del ss["auth_user"]
+        st.rerun()
     # Renewals (pilot) is Dana's only until collections runs cleanly (COO); the AI replay is read-only, for anyone
     views = [k for k in SCREENS if k != "renewals" or q.renewals_tab_visible(user)]
+    # v2: the hand-in is collections (FIN-1/FIN-2). The Lead Desk and Renewals were added late; they sit behind
+    # "Show extras" so they do not crowd the main tool. Lead Desk people (Jules, the AEs, Renata) see theirs directly.
+    if user not in lead_people:
+        show_extras = st.toggle("Show extras (Lead Desk, Renewals)", key="show_extras",
+                                value=ss.get("screen") in EXTRAS,
+                                help="Built after the collections desk and replayed on the case data. Not the hand-in.")
+        if not show_extras:
+            views = [k for k in views if k not in EXTRAS]
     if ss.get("screen") not in views:
         ss.screen = views[0]
     st.markdown("**View**")
@@ -181,6 +213,25 @@ with st.sidebar:
     st.caption(f"Off: {q.AI_WAITS}. Owner: {q.vp_finance()}." if not ai_cleared
                else f"Owner: {q.vp_finance()}. Every change is logged.")
     st.divider()
+    # v2: measured time on the desk (collections/timing.py), so minutes per item stops being an assumption
+    import timing  # noqa: PLC0415
+    st.markdown("**Time on the desk**", help="Press Start when you begin the queue and Stop when you finish. Minutes "
+                "per item is then measured from real sessions instead of assumed.")
+    if ss.get("timer_start"):
+        st.caption(f"Timing since {ss.timer_start[11:16]}.")
+        if st.button("Stop", key="timer_stop"):
+            r_ = timing.stop(user, ss.timer_start, q.actions())
+            del ss["timer_start"]
+            st.toast(f"{r_['minutes']} min, {r_['items']} items.")
+            st.rerun()
+    elif st.button("Start", key="timer_start_btn"):
+        ss.timer_start = dt.datetime.now().isoformat(timespec="seconds")
+        st.rerun()
+    tm = timing.summary()
+    st.caption(f"Last 7 days: {tm['minutes']:.0f} min over {tm['sessions']} sessions, {tm['items']} items"
+               + (f", {tm['per_item']} min per item (measured)." if tm["per_item"] else ".")
+               + " The 1.62 h a week estimate assumed minutes per item.")
+    st.divider()
     st.markdown("**Demo replay: morning of**", help="For the demo only. Replays any morning using data dated on or "
                 "before it.")
     as_of = st.date_input("Demo replay: morning of", key="as_of", min_value=q.MIN_DATE, max_value=q.MAX_DATE,
@@ -195,7 +246,7 @@ if ai_pick != ai_now:
     else:
         st.rerun()
 # written only when a value changed (the URL is a bookmark of the current view, never read back after the seed)
-for k_, v_ in {"screen": screen, "as_of": str(as_of), "user": user}.items():
+for k_, v_ in {"screen": screen, "as_of": str(as_of)}.items():
     if st.query_params.get(k_) != v_:
         st.query_params[k_] = v_
 
@@ -1369,6 +1420,12 @@ def screen_ai_replay():
     """Saved Claude labels beside the rules, and what Holds live would add. Read-only: changes no decision."""
     html(f"<div class='status ai'>Read-only test results. AI reader saved labels from {esc(AI_DATE)}; live AI waits "
          "for Legal sign-off on the data agreement. Nothing on this page changes a decision.</div>")
+    # v2 (reviewer feedback on the data limit): say plainly where the saved labels came from
+    html("<p class='policy'><b>Where these labels came from.</b> They were made while the tool was being built: the AI "
+         "coding session read the case's tickets and wrote them down. That data room is fictional, but the step still "
+         "ran ahead of the Legal sign-off this desk asks for, and on Ledgerline's real tickets it would have broken "
+         "the rule. In the tool itself no ticket text can leave the machine until <code>ai_legal_cleared</code> is "
+         "true and the provider agreement flag is set; <code>tests/test_v2_data_gate.py</code> checks that.</p>")
     cfg = q._cfg()
     labs = q.ai_label_table(as_of, b.tickets, b.ticket_signals)
     # 1. what Holds live would add this morning, with today's log and with every ticket read (the eval's assumption)
@@ -1908,6 +1965,14 @@ def screen_leads():
                  "Jules disqualified without a reason). <b>The data is synthetic:</b> every spam, student and competitor "
                  "lead has a blank company size and vendors use four job titles, so the 0 comes from how the data was "
                  "made. Real leads will be messier; the AE marks and the bar are the real check.</p>")
+            # v2 (reviewer feedback: "real" versus "synthetic" was never answered to the COO)
+            html("<p class='line'><b>Real or synthetic, in one line:</b> the 630 form texts are every inbound form since "
+                 "1 September in the case data room, so they are the real records of that data room; the data room "
+                 "itself describes a fictional company, so every number here is measured on synthetic data. "
+                 f"<b>What {rb['high_pct']:.1f}% means:</b> of {rb['links']} booking links, none went to a known bad type "
+                 f"of lead, but {rb['unexplained']} went to leads Jules later turned down without saying why, so up to "
+                 f"about 1 in {round(rb['links'] / max(rb['unexplained'], 1))} links could have gone to the wrong "
+                 "person.</p>")
 
     # ---- backlog
     bl, bc, bp, pipe = leads_backlog(_marks_version())

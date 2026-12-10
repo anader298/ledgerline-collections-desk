@@ -13,6 +13,7 @@ set -e
 COLLECTIONS_AI="${COLLECTIONS_AI:-off}"; export COLLECTIONS_AI
 if [ "$COLLECTIONS_AI" = "off" ]; then unset ANTHROPIC_API_KEY LLM_PROVIDER_DPA_CONFIRMED; fi
 cd "$(dirname "$0")"
+if [ -z "$DATA_ROOM" ] && [ -d demo-data/ledgerline-data-room ]; then DATA_ROOM=demo-data/ledgerline-data-room; fi   # v2: bundled
 DATA_ROOM="${DATA_ROOM:-../ledgerline-data-room}"; export DATA_ROOM
 if [ -z "$PYTHON" ]; then
   if [ -x ../.venv/bin/python ]; then PYTHON=../.venv/bin/python      # the case folder's own environment

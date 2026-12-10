@@ -195,7 +195,12 @@ class ClaudeReader:
 
     def __init__(self, legal_cleared: bool = False):
         # legal_cleared: config ai_legal_cleared (Legal's written sign-off), passed by ai_reader.py
-        if not legal_cleared and os.environ.get("LLM_PROVIDER_DPA_CONFIRMED") != "1":
+        # v2 (reviewer feedback on the data limit): BOTH conditions, always. Legal's sign-off is read from config
+        # here, whatever the caller passes, and the DPA flag must be set too: no single switch lets ticket text out.
+        import llm  # noqa: PLC0415
+        if not llm.legal_cleared():
+            raise RuntimeError("config ai_legal_cleared is not true: no ticket text leaves the machine")
+        if os.environ.get("LLM_PROVIDER_DPA_CONFIRMED") != "1":
             raise RuntimeError("LLM_PROVIDER_DPA_CONFIRMED is not 1: no ticket text leaves the machine")
         import anthropic  # imported only when used; not needed with AI off
         self.client = anthropic.Anthropic()  # reads ANTHROPIC_API_KEY

@@ -577,7 +577,7 @@ def test_app_replay_view_renders_and_the_switch_is_greyed(scratch, no_model):
     radio = [r for r in at.sidebar.radio if r.label == "AI ticket reader"][0]
     assert radio.disabled and radio.value == "off"
     assert any(q.AI_WAITS in c.value for c in at.sidebar.caption)
-    assert any("not authentication" in c.value for c in at.sidebar.caption)
+    assert any(m.value == f"**{MARCUS}**" for m in at.sidebar.markdown)   # v2: signed in, no name dropdown
     text = " ".join(m.value for m in at.markdown)
     assert "Thackeray Media" in text and "T880544" in text
     assert not [b for b in at.button if b.label in ("Release", "Send")]   # the replay changes nothing
